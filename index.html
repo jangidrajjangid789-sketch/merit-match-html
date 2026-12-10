@@ -1,0 +1,267 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merit Match Finder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#17243a}
+header{background:#123b70;color:white;padding:24px 16px;text-align:center}
+header h1{margin:0;font-size:25px}
+header p{font-size:14px}
+main{max-width:850px;margin:20px auto;padding:12px}
+.card{background:white;border-radius:13px;padding:18px;margin-bottom:16px;box-shadow:0 2px 12px #0000000c}
+h2{font-size:19px}
+input[type=file]{width:100%;padding:13px;border:2px dashed #8ba5c5;border-radius:9px}
+button{border:0;border-radius:8px;padding:13px 18px;background:#1767c2;color:white;font-size:15px;font-weight:bold;cursor:pointer;margin:5px 3px}
+button:disabled{opacity:.5}
+.secondary{background:#52657b}
+#status{padding:12px;background:#eef5ff;border-radius:8px;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#eef5ff;padding:16px;border-radius:10px;text-align:center}
+.stat strong{font-size:27px;color:#145db2;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#edf3fa}
+.tablewrap{overflow-x:auto}
+small{color:#63738a}
+pre{white-space:pre-wrap;word-break:break-word;background:#f5f6f8;padding:10px;max-height:220px;overflow:auto;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>📋 Merit Match Finder</h1>
+<p>सरकारी भर्ती मेरिट लिस्ट तुलना ऐप</p>
+</header>
+
+<main>
+<div class="card">
+<h2>📂 मेरिट लिस्ट PDF अपलोड करें</h2>
+<p>कम से कम 2 PDF चुनें।</p>
+<input type="file" id="files" accept=".pdf,application/pdf" multiple>
+<p><small>PDF आपके ब्राउज़र में ही प्रोसेस होगी।</small></p>
+<button onclick="startCompare()" id="run">तुलना शुरू करें</button>
+<div id="status">अभी कोई PDF अपलोड नहीं हुई है।</div>
+</div>
+
+<div class="card">
+<h2>📊 तुलना का परिणाम</h2>
+<div class="stats">
+<div class="stat"><strong id="common">0</strong>कॉमन उम्मीदवार</div>
+<div class="stat"><strong id="total">0</strong>कुल पहचाने गए रिकॉर्ड</div>
+</div>
+<p id="summary"></p>
+</div>
+
+<div class="card">
+<h2>👥 कॉमन उम्मीदवारों की सूची</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>रोल नंबर</th><th>नाम</th><th>कितनी PDF में</th><th>PDF का नाम</th></tr></thead>
+<tbody id="results"><tr><td colspan="4">अभी परिणाम उपलब्ध नहीं है।</td></tr></tbody>
+</table>
+</div>
+<button onclick="downloadCSV()">Excel में खोलने योग्य CSV डाउनलोड करें</button>
+</div>
+
+<div class="card">
+<h2>🔎 निकाला गया टेक्स्ट (जाँच के लिए)</h2>
+<pre id="preview">PDF अपलोड करने के बाद यहाँ टेक्स्ट दिखाई देगा।</pre>
+</div>
+
+<div class="card">
+<h2>⚠️ जरूरी जानकारी</h2>
+<p>यह पहला संस्करण टेक्स्ट वाली PDF के लिए है। स्कैन की हुई इमेज PDF में OCR की जरूरत होगी।</p>
+<p>नाम और रोल नंबर का स्वचालित मिलान प्रारंभिक है। अलग-अलग मेरिट लिस्ट के कॉलम अलग होने पर परिणाम की जाँच जरूरी है।</p>
+</div>
+</main>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let allRecords=[];
+let commonRecords=[];
+
+function normalize(s){
+ return (s||"").toLowerCase()
+ .normalize("NFKC")
+ .replace(/[^\p{L}\p{N}]/gu,"")
+ .trim();
+}
+
+async function readPDF(file){
+ const buffer=await file.arrayBuffer();
+ const pdf=await pdfjsLib.getDocument({
+   data:new Uint8Array(buffer)
+ }).promise;
+
+ let lines=[];
+ for(let p=1;p<=pdf.numPages;p++){
+  const page=await pdf.getPage(p);
+  const content=await page.getTextContent();
+  let groups={};
+
+  content.items.forEach(item=>{
+   if(!item.str || !item.str.trim())return;
+   const y=Math.round(item.transform[5]);
+   if(!groups[y])groups[y]=[];
+   groups[y].push(item);
+  });
+
+  Object.keys(groups)
+   .sort((a,b)=>Number(b)-Number(a))
+   .forEach(y=>{
+    const row=groups[y]
+     .sort((a,b)=>a.transform[4]-b.transform[4])
+     .map(x=>x.str).join(" ").trim();
+    if(row)lines.push(row);
+   });
+ }
+ return lines;
+}
+
+function parseRecords(lines,fileName){
+ let records=[];
+ for(let line of lines){
+  // केवल उन पंक्तियों को पहचानें जिनमें 6-15 अंकों का रोल नंबर हो।
+  let matches=[...line.matchAll(/\b\d{6,15}\b/g)];
+  if(!matches.length)continue;
+
+  let match=matches[0];
+  let roll=match[0];
+  let name=line.slice(match.index+roll.length)
+    .replace(/^[\s|,:;.-]+/,"")
+    .replace(/\s+/g," ").trim();
+
+  name=name.replace(/\s+\d+.*$/,"").trim();
+
+  if(!name || name.length<2)continue;
+
+  // सामान्य हेडिंग और विवरण हटाएँ
+  if(/^(roll|registration|application|क्रमांक|रोल|नाम|page)/i.test(name))continue;
+
+  records.push({
+   roll:roll,
+   name:name,
+   rollKey:normalize(roll),
+   nameKey:normalize(name),
+   file:fileName
+  });
+ }
+ return records;
+}
+
+async function startCompare(){
+ const files=document.getElementById("files").files;
+ if(files.length<2){
+  alert("कम से कम 2 PDF चुनें।");
+  return;
+ }
+ const btn=document.getElementById("run");
+ btn.disabled=true;
+ allRecords=[];
+ commonRecords=[];
+ document.getElementById("status").innerText="PDF पढ़ी जा रही हैं...";
+ let preview="";
+
+ try{
+  for(let i=0;i<files.length;i++){
+   const file=files[i];
+   document.getElementById("status").innerText=
+    `PDF ${i+1}/${files.length} पढ़ी जा रही है: ${file.name}`;
+
+   const lines=await readPDF(file);
+   preview+="\n\n===== "+file.name+" =====\n";
+   preview+=lines.slice(0,100).join("\n");
+
+   const records=parseRecords(lines,file.name);
+   allRecords.push(...records);
+  }
+
+  document.getElementById("preview").textContent=
+   preview || "PDF से टेक्स्ट नहीं मिला।";
+
+  compareRecords(files.length);
+  document.getElementById("status").innerText=
+   "तुलना पूरी हुई। परिणाम नीचे देखें।";
+
+ }catch(e){
+  document.getElementById("status").innerText=
+   "PDF पढ़ने में समस्या: "+e.message;
+ }finally{
+  btn.disabled=false;
+ }
+}
+
+function compareRecords(fileCount){
+ let map=new Map();
+
+ allRecords.forEach(r=>{
+  let key=r.rollKey+"|"+r.nameKey;
+  if(!map.has(key)){
+   map.set(key,{...r,files:new Set()});
+  }
+  map.get(key).files.add(r.file);
+ });
+
+ commonRecords=[...map.values()]
+  .filter(r=>r.files.size>=2);
+
+ document.getElementById("common").innerText=
+  commonRecords.length;
+
+ document.getElementById("total").innerText=
+  allRecords.length;
+
+ document.getElementById("summary").innerText=
+  `${fileCount} PDF में ${commonRecords.length} कॉमन उम्मीदवार मिले।`;
+
+ let html="";
+ commonRecords.forEach(r=>{
+  html+=`<tr>
+  <td>${escapeHTML(r.roll)}</td>
+  <td>${escapeHTML(r.name)}</td>
+  <td>${r.files.size}</td>
+  <td>${[...r.files].map(escapeHTML).join(", ")}</td>
+  </tr>`;
+ });
+
+ document.getElementById("results").innerHTML=
+  html || '<tr><td colspan="4">कोई कॉमन उम्मीदवार नहीं मिला।</td></tr>';
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function downloadCSV(){
+ if(!commonRecords.length){
+  alert("डाउनलोड करने के लिए परिणाम उपलब्ध नहीं हैं।");
+  return;
+ }
+ let rows=[["Roll Number","Name","PDF Count","PDF Names"]];
+ commonRecords.forEach(r=>{
+  rows.push([r.roll,r.name,r.files.size,[...r.files].join("; ")]);
+ });
+ const csv="\uFEFF"+rows.map(row=>
+  row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")
+ ).join("\n");
+
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="Merit-Match-Results.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
