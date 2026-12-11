@@ -454,92 +454,89 @@ async function startProcess(){
 }
 
 // तीनों नामों का सटीक मिलान
-function compareAll(){
 
- matches=[];
 
- if(datasets.length<2)return;
+function compareAll() {
+  matches = [];
 
- const base=datasets[0];
+  if (datasets.length < 2) return;
 
- const baseMap=new Map();
+  // हर PDF का रिकॉर्ड Map में तैयार करें
+  const maps = datasets.map(d => {
+    const map = new Map();
 
- for(const r of base.records){
+    for (const r of d.records) {
+      if (!map.has(r.key)) {
+        map.set(r.key, []);
+      }
+      map.get(r.key).push(r);
+    }
 
-  if(!baseMap.has(r.key)){
-   baseMap.set(r.key,[]);
-  }
-
-  baseMap.get(r.key).push(r);
- }
-
- for(const [key,baseRecords] of baseMap){
-
-  const groups=[baseRecords];
-  let allFound=true;
-
-  for(let i=1;i<datasets.length;i++){
-
-   const found=datasets[i].records.filter(
-    r=>r.key===key
-   );
-
-   if(found.length===0){
-    allFound=false;
-    break;
-   }
-
-   groups.push(found);
-  }
-
-  if(!allFound)continue;
-
-  // हर PDF में मिले रिकॉर्ड
-  const allRecords=groups.flat();
-
-  matches.push({
-   candidate:baseRecords[0].candidate,
-   father:baseRecords[0].father,
-   mother:baseRecords[0].mother,
-   records:allRecords
+    return map;
   });
- }
 
- document.getElementById("common").textContent=
- matches.length;
+  const baseMap = maps[0];
 
- let total=0;
+  // पहले PDF के उम्मीदवारों को बाकी PDF से मिलाएं
+  for (const [key, baseRecords] of baseMap) {
+    const groups = [baseRecords];
+    let allFound = true;
 
- for(const d of datasets){
-  total+=d.records.length;
- }
+    for (let i = 1; i < maps.length; i++) {
+      const found = maps[i].get(key);
 
- document.getElementById("total").textContent=total;
+      if (!found || found.length === 0) {
+        allFound = false;
+        break;
+      }
 
- document.getElementById("details").textContent=
- datasets.map(d=>
-  d.name+": "+d.records.length+" रिकॉर्ड"
- ).join(" | ");
+      groups.push(found);
+    }
 
- let html="";
+    if (!allFound) continue;
 
- for(const r of matches){
+    matches.push({
+      candidate: baseRecords[0].candidate,
+      father: baseRecords[0].father,
+      mother: baseRecords[0].mother,
+      records: groups.flat()
+    });
+  }
 
-  const pdfDetails=r.records.map(x=>
-   escapeHTML(x.file)+" (पेज "+x.page+")"
-  ).join("<br>");
+  document.getElementById("common").textContent =
+    matches.length;
 
-  html+=`<tr>
-   <td>${escapeHTML(r.candidate)}</td>
-   <td>${escapeHTML(r.father)}</td>
-   <td>${escapeHTML(r.mother)}</td>
-   <td>${pdfDetails}</td>
-  </tr>`;
- }
+  let total = 0;
 
- document.getElementById("results").innerHTML=
- html||
- '<tr><td colspan="4">कोई कॉमन उम्मीदवार नहीं मिला।</td></tr>';
+  for (const d of datasets) {
+    total += d.records.length;
+  }
+
+  document.getElementById("total").textContent = total;
+
+  document.getElementById("details").textContent =
+    datasets.map(d =>
+      d.name + ": " + d.records.length + " रिकॉर्ड"
+    ).join(" | ");
+
+  let html = "";
+
+  for (const r of matches) {
+    const pdfDetails = r.records.map(x =>
+      escapeHTML(x.file) + " (पेज " + x.page + ")"
+    ).join("<br>");
+
+    html += `<tr>
+      <td>${escapeHTML(r.candidate)}</td>
+      <td>${escapeHTML(r.father)}</td>
+      <td>${escapeHTML(r.mother)}</td>
+      <td>${pdfDetails}</td>
+    </tr>`;
+  }
+
+  document.getElementById("results").innerHTML =
+    html ||
+    '<tr><td colspan="4">कोई कॉमन उम्मीदवार नहीं मिला।</td></tr>';
 }
 
 // CSV डाउनलोड
