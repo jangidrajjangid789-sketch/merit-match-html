@@ -283,8 +283,12 @@ async function processPDF(file,index,totalFiles){
 
    records.push(...found);
 
-   page.cleanup();
-
+   
+try {
+ await page.cleanup();
+} catch(e) {
+ console.log("Page cleanup:",e);
+}
    const percent=((index+(p/pageCount))/totalFiles)*100;
 
    updateStatus(
