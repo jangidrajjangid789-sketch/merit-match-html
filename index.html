@@ -1,11 +1,14 @@
 
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Merit Match Finder 2.0</title>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5fa;color:#17243a;font-family:Arial,sans-serif}
@@ -17,8 +20,7 @@ h2{font-size:20px}
 input[type=file]{width:100%;padding:15px;border:2px dashed #8ba5c5;border-radius:9px}
 button{background:#1767c2;color:white;border:0;border-radius:8px;padding:13px 17px;font-size:15px;font-weight:bold;margin:5px 2px}
 button:disabled{opacity:.5}
-.secondary{background:#53677e}
-#status{background:#eef5ff;padding:14px;border-radius:9px;margin-top:15px;line-height:1.6}
+#status{background:#eef5ff;padding:14px;border-radius:9px;margin-top:15px;line-height:1.6;white-space:pre-line}
 .progress{height:13px;background:#dce6f2;border-radius:20px;overflow:hidden;margin-top:12px}
 #bar{height:100%;width:0%;background:#16834c;transition:width .2s}
 .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -31,60 +33,91 @@ th{background:#edf3fa}
 small{color:#64748b}
 </style>
 </head>
+
 <body>
+
 <header>
 <h1>📋 Merit Match Finder 2.0</h1>
 <p>सरकारी भर्ती मेरिट लिस्ट तुलना ऐप</p>
+<p>नाम से उम्मीदवारों का मिलान</p>
 </header>
 
 <main>
+
 <div class="card">
 <h2>📂 PDF अपलोड करें</h2>
 <p>कम से कम 2 मेरिट लिस्ट चुनें।</p>
+
 <input type="file" id="files" accept=".pdf,application/pdf" multiple>
+
 <p><small>PDF की प्रोसेसिंग आपके मोबाइल के ब्राउज़र में होगी।</small></p>
+
 <button id="start" onclick="startProcess()">तुलना शुरू करें</button>
+
 <div id="status">PDF चुनने के बाद तुलना शुरू करें।</div>
-<div class="progress"><div id="bar"></div></div>
+
+<div class="progress">
+<div id="bar"></div>
+</div>
 </div>
 
 <div class="card">
 <h2>📊 तुलना परिणाम</h2>
+
 <div class="stats">
-<div class="stat"><strong id="common">0</strong>कॉमन उम्मीदवार</div>
-<div class="stat"><strong id="total">0</strong>पहचाने गए रिकॉर्ड</div>
+<div class="stat">
+<strong id="common">0</strong>
+कॉमन उम्मीदवार
 </div>
+
+<div class="stat">
+<strong id="total">0</strong>
+पहचाने गए रिकॉर्ड
+</div>
+</div>
+
 <p id="details"></p>
 </div>
 
 <div class="card">
 <h2>👥 कॉमन उम्मीदवार</h2>
+
 <div class="tablewrap">
 <table>
 <thead>
 <tr>
-<th>रोल नंबर</th>
 <th>नाम</th>
 <th>मिलान आधार</th>
-<th>PDF</th>
+<th>PDF और पेज नंबर</th>
 </tr>
 </thead>
+
 <tbody id="results">
-<tr><td colspan="4">अभी परिणाम उपलब्ध नहीं हैं।</td></tr>
+<tr>
+<td colspan="3">अभी परिणाम उपलब्ध नहीं हैं।</td>
+</tr>
 </tbody>
 </table>
 </div>
+
 <button onclick="downloadCSV()">CSV डाउनलोड करें</button>
 </div>
 
 <div class="card">
 <h2>📌 जरूरी जानकारी</h2>
-<p>यह संस्करण टेक्स्ट वाली PDF के लिए है। स्कैन की हुई PDF के लिए OCR अलग से जोड़ना होगा।</p>
-<p>नाम और रोल नंबर की पहचान PDF के कॉलम और लेआउट पर निर्भर करेगी। परिणाम की मूल PDF से पुष्टि अवश्य करें।</p>
+
+<p>1. उम्मीदवारों का मिलान केवल नाम के आधार पर होगा।</p>
+<p>2. रोल नंबर से मिलान नहीं किया जाएगा।</p>
+<p>3. एक ही नाम कई बार होने पर सभी संभावित रिकॉर्ड दिखाए जाएंगे।</p>
+<p>4. परिणाम में PDF का नाम और पेज नंबर भी दिखाई देगा।</p>
+<p>5. यह संस्करण टेक्स्ट वाली PDF के लिए है। स्कैन PDF के लिए OCR की जरूरत होगी।</p>
+<p>6. PDF में उम्मीदवार का नाम और 6 या अधिक अंकों वाला कोई पहचान नंबर एक ही पंक्ति में होना चाहिए।</p>
 </div>
+
 </main>
 
 <script>
+
 pdfjsLib.GlobalWorkerOptions.workerSrc =
 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
@@ -94,10 +127,14 @@ let busy=false;
 
 const sleep=()=>new Promise(resolve=>setTimeout(resolve,0));
 
+// नाम को सामान्य रूप देना
 function normalize(s){
- return String(s||"").toLowerCase()
+ return String(s||"")
  .normalize("NFKC")
- .replace(/[^\p{L}\p{N}]/gu,"");
+ .toLowerCase()
+ .replace(/[^\p{L}\p{N}]+/gu," ")
+ .trim()
+ .replace(/\s+/g," ");
 }
 
 function updateStatus(message,percent){
@@ -108,19 +145,25 @@ function updateStatus(message,percent){
 
 function escapeHTML(s){
  return String(s).replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",
- '"':"&quot;","'":"&#39;"
+ "&":"&amp;",
+ "<":"&lt;",
+ ">":"&gt;",
+ '"':"&quot;",
+ "'":"&#39;"
  }[c]));
 }
 
-// हर पेज के टेक्स्ट को अलग-अलग पंक्तियों में व्यवस्थित करें
+// PDF टेक्स्ट को पंक्तियों में व्यवस्थित करना
 function makeLines(items){
+
  const rows=[];
 
  for(const item of items){
+
   if(!item.str || !item.str.trim())continue;
 
   const y=item.transform[5];
+
   let row=rows.find(r=>Math.abs(r.y-y)<3);
 
   if(!row){
@@ -137,50 +180,59 @@ function makeLines(items){
  rows.sort((a,b)=>b.y-a.y);
 
  return rows.map(row=>
-  row.items.sort((a,b)=>a.x-b.x)
-  .map(x=>x.text).join(" ").trim()
+  row.items
+  .sort((a,b)=>a.x-b.x)
+  .map(x=>x.text)
+  .join(" ")
+  .trim()
  ).filter(Boolean);
 }
 
-// सामान्य टेक्स्ट आधारित मेरिट लिस्ट में रिकॉर्ड पहचानें
+// PDF से उम्मीदवार का नाम निकालना
+// रोल नंबर का उपयोग केवल पंक्ति पहचानने के लिए है,
+// उम्मीदवारों के मिलान में इसका कोई उपयोग नहीं है।
+
 function extractRecords(lines,fileName,pageNo){
+
  const records=[];
 
  for(const line of lines){
-  const numbers=[...line.matchAll(/\b\d{6,15}\b/g)];
+
+  const numbers=[...line.matchAll(/[0-9]{6,15}/g)];
+
   if(!numbers.length)continue;
 
-  const candidate=numbers.find(n=>{
-   const before=line.slice(0,n.index);
-   const after=line.slice(n.index+n[0].length);
-   return normalize(before+after).length>=2;
-  });
+  const number=numbers[0];
 
-  if(!candidate)continue;
+  const before=line.slice(0,number.index);
+  const after=line.slice(number.index+number[0].length);
 
-  const roll=candidate[0];
+  // पहचान नंबर के बाद नाम पढ़ें
+  let name=after.trim();
 
-  let name=line.slice(
-   candidate.index+candidate[0].length
-  ).trim();
+  // अगर नंबर के बाद नाम नहीं है तो पहले वाला टेक्स्ट लें
+  if(normalize(name).length<2){
+   name=before.trim();
+  }
 
+  // अतिरिक्त नंबर और अनावश्यक चिह्न हटाएँ
+  name=name.replace(/[0-9]+/g," ");
   name=name.replace(/^[\s|,:;.-]+/,"");
+  name=name.replace(/[\s|,:;.-]+$/,"");
   name=name.replace(/\s+/g," ").trim();
 
-  if(name.length<2)continue;
+  if(name.length<2 || name.length>100)continue;
 
-  if(/^(roll|registration|application|क्रमांक|रोल|नाम|page)/i.test(name))continue;
+  // हेडिंग हटाएँ
+  if(/^(roll|registration|application|क्रमांक|रोल|नाम|page|s no|sr no)/i.test(name))continue;
 
-  // सामान्य हेडिंग और अतिरिक्त संख्याएँ हटाएँ
-  name=name.replace(/\s+\d+.*$/,"").trim();
+  const nameKey=normalize(name);
 
-  if(name.length<2)continue;
+  if(!nameKey || nameKey.length<2)continue;
 
   records.push({
-   roll:roll,
    name:name,
-   rollKey:normalize(roll),
-   nameKey:normalize(name),
+   nameKey:nameKey,
    file:fileName,
    page:pageNo
   });
@@ -189,8 +241,9 @@ function extractRecords(lines,fileName,pageNo){
  return records;
 }
 
-// एक PDF को एक बार में केवल एक पेज पढ़कर प्रोसेस करें
+// PDF प्रोसेसिंग
 async function processPDF(file,index,totalFiles){
+
  const buffer=await file.arrayBuffer();
 
  const loading=pdfjsLib.getDocument({
@@ -200,24 +253,27 @@ async function processPDF(file,index,totalFiles){
  });
 
  const pdf=await loading.promise;
+
  const records=[];
  const pageCount=pdf.numPages;
 
  try{
+
   for(let p=1;p<=pageCount;p++){
+
    if(!busy)throw new Error("प्रोसेसिंग रोक दी गई।");
 
    const page=await pdf.getPage(p);
+
    const content=await page.getTextContent({
     includeMarkedContent:false
    });
 
    const lines=makeLines(content.items);
+
    const found=extractRecords(lines,file.name,p);
 
-   for(const record of found){
-    records.push(record);
-   }
+   records.push(...found);
 
    page.cleanup();
 
@@ -230,9 +286,9 @@ async function processPDF(file,index,totalFiles){
     percent
    );
 
-   // मोबाइल ब्राउज़र को अन्य काम करने का समय दें
    if(p%3===0)await sleep();
   }
+
  }finally{
   await pdf.destroy();
  }
@@ -240,7 +296,9 @@ async function processPDF(file,index,totalFiles){
  return records;
 }
 
+// मुख्य प्रोसेसिंग शुरू
 async function startProcess(){
+
  if(busy)return;
 
  const files=document.getElementById("files").files;
@@ -250,7 +308,10 @@ async function startProcess(){
   return;
  }
 
- const invalid=[...files].find(f=>!f.name.toLowerCase().endsWith(".pdf"));
+ const invalid=[...files].find(f=>
+  !f.name.toLowerCase().endsWith(".pdf")
+ );
+
  if(invalid){
   alert("केवल PDF फाइल चुनें।");
   return;
@@ -261,14 +322,21 @@ async function startProcess(){
  matches=[];
 
  document.getElementById("start").disabled=true;
+
  document.getElementById("common").textContent="0";
  document.getElementById("total").textContent="0";
+
  document.getElementById("results").innerHTML=
- '<tr><td colspan="4">प्रोसेसिंग जारी है...</td></tr>';
+ '<tr><td colspan="3">प्रोसेसिंग जारी है...</td></tr>';
 
  try{
+
   for(let i=0;i<files.length;i++){
-   const records=await processPDF(files[i],i,files.length);
+
+   const records=await processPDF(
+    files[i],i,files.length
+   );
+
    datasets.push({
     name:files[i].name,
     records:records
@@ -283,142 +351,142 @@ async function startProcess(){
   );
 
  }catch(error){
-  updateStatus("समस्या: "+error.message+
-   "। ब्राउज़र में दोबारा प्रयास करें।",
+
+  updateStatus(
+   "समस्या: "+error.message+
+   "। दोबारा प्रयास करें।",
    0
   );
+
  }finally{
+
   busy=false;
   document.getElementById("start").disabled=false;
  }
 }
 
-// रोल नंबर प्राथमिक; नाम का मिलान अलग से, केवल यूनिक नामों पर
+// केवल नाम के आधार पर सभी PDF का मिलान
 function compareAll(){
+
  if(datasets.length<2)return;
 
+ matches=[];
+
  const base=datasets[0];
- const other=datasets.slice(1);
 
- const rollMaps=other.map(d=>{
-  const m=new Map();
-  for(const r of d.records){
-   if(!m.has(r.rollKey))m.set(r.rollKey,[]);
-   m.get(r.rollKey).push(r);
-  }
-  return m;
- });
-
- const nameMaps=other.map(d=>{
-  const m=new Map();
-  for(const r of d.records){
-   if(!m.has(r.nameKey))m.set(r.nameKey,[]);
-   m.get(r.nameKey).push(r);
-  }
-  return m;
- });
-
- const uniqueNames=other.map(d=>{
-  const m=new Map();
-  for(const r of d.records){
-   m.set(r.nameKey,(m.get(r.nameKey)||0)+1);
-  }
-  return m;
- });
-
- const seen=new Set();
+ // पहली PDF के नामों की सूची
+ const nameGroups=new Map();
 
  for(const r of base.records){
-  let found=[];
 
-  // पहले रोल नंबर से सटीक मिलान
-  other.forEach((d,i)=>{
-   const candidates=rollMaps[i].get(r.rollKey)||[];
-   const same=candidates.find(x=>x.nameKey===r.nameKey);
-
-   if(same){
-    found.push(same);
-   }else if(candidates.length){
-    found.push(candidates[0]);
-   }
-  });
-
-  let basis="रोल नंबर";
-
-  // रोल नहीं मिला तो नाम केवल तभी मिलाएँ जब दोनों PDF में यूनिक हो
-  if(!found.length){
-   other.forEach((d,i)=>{
-    const candidates=nameMaps[i].get(r.nameKey)||[];
-    if(candidates.length===1 &&
-       uniqueNames[i].get(r.nameKey)===1){
-     found.push(candidates[0]);
-    }
-   });
-   basis="यूनिक नाम";
+  if(!nameGroups.has(r.nameKey)){
+   nameGroups.set(r.nameKey,[]);
   }
 
-  if(found.length){
-   const key=r.rollKey+"|"+r.nameKey;
-   if(seen.has(key))continue;
-   seen.add(key);
-
-   matches.push({
-    roll:r.roll,
-    name:r.name,
-    basis:basis,
-    files:[base.name,...found.map(x=>x.file)],
-    pages:[r.page,...found.map(x=>x.page)]
-   });
-  }
+  nameGroups.get(r.nameKey).push(r);
  }
 
- document.getElementById("common").textContent=matches.length;
+ // प्रत्येक PDF में उम्मीदवार के नाम खोजें
+ for(const [nameKey,baseRecords] of nameGroups){
+
+  const allGroups=[baseRecords];
+
+  let presentInAll=true;
+
+  for(let i=1;i<datasets.length;i++){
+
+   const candidates=datasets[i].records.filter(
+    r=>r.nameKey===nameKey
+   );
+
+   if(candidates.length===0){
+    presentInAll=false;
+    break;
+   }
+
+   allGroups.push(candidates);
+  }
+
+  // सभी PDF में नाम मिलने पर ही कॉमन मानें
+  if(!presentInAll)continue;
+
+  const allRecords=allGroups.flat();
+
+  matches.push({
+   name:baseRecords[0].name,
+   basis:"केवल नाम से मिलान",
+   records:allRecords
+  });
+ }
+
+ // परिणाम संख्या
+ document.getElementById("common").textContent=
+ matches.length;
 
  let total=0;
- for(const d of datasets)total+=d.records.length;
+
+ for(const d of datasets){
+  total+=d.records.length;
+ }
 
  document.getElementById("total").textContent=total;
 
  document.getElementById("details").textContent=
-  datasets.map(d=>d.name+": "+d.records.length+" रिकॉर्ड").join(" | ");
+ datasets.map(d=>
+  d.name+": "+d.records.length+" रिकॉर्ड"
+ ).join(" | ");
 
+ // परिणाम टेबल
  let html="";
 
  for(const r of matches){
+
+  const pdfDetails=r.records.map(x=>
+   escapeHTML(x.file)+
+   " (पेज "+x.page+")"
+  ).join("<br>");
+
   html+=`<tr>
-   <td>${escapeHTML(r.roll)}</td>
    <td>${escapeHTML(r.name)}</td>
    <td>${escapeHTML(r.basis)}</td>
-   <td>${r.files.map((f,i)=>
-    escapeHTML(f)+" (पेज "+r.pages[i]+")"
-   ).join("<br>")}</td>
+   <td>${pdfDetails}</td>
   </tr>`;
  }
 
  document.getElementById("results").innerHTML=
-  html||'<tr><td colspan="4">कोई कॉमन उम्मीदवार नहीं मिला।</td></tr>';
+ html||
+ '<tr><td colspan="3">कोई कॉमन उम्मीदवार नहीं मिला।</td></tr>';
 }
 
+// CSV डाउनलोड
 function downloadCSV(){
+
  if(!matches.length){
   alert("डाउनलोड करने के लिए कॉमन रिकॉर्ड नहीं हैं।");
   return;
  }
 
  const rows=[[
-  "Roll Number","Name","Match Basis","PDF Names","Page Numbers"
+  "Name",
+  "Match Basis",
+  "PDF Names",
+  "Page Numbers"
  ]];
 
  for(const r of matches){
+
   rows.push([
-   r.roll,r.name,r.basis,
-   r.files.join("; "),
-   r.pages.join("; ")
+   r.name,
+   r.basis,
+   r.records.map(x=>x.file).join("; "),
+   r.records.map(x=>x.page).join("; ")
   ]);
  }
 
  const csv="\uFEFF"+rows.map(row=>
-  row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")
+  row.map(v=>
+   '"'+String(v).replace(/"/g,'""')+'"'
+  ).join(",")
  ).join("\n");
 
  const blob=new Blob([csv],{
@@ -426,13 +494,18 @@ function downloadCSV(){
  });
 
  const url=URL.createObjectURL(blob);
+
  const a=document.createElement("a");
+
  a.href=url;
  a.download="Merit-Match-Results.csv";
+
  a.click();
 
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
 </script>
+
 </body>
 </html>
