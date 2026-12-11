@@ -154,20 +154,34 @@ function escapeHTML(s){
 }
 
 // PDF टेक्स्ट को पंक्तियों में व्यवस्थित करना
+
+
 function makeLines(items){
+
+ const valid=items.filter(item=>
+  item.str && item.str.trim()
+ );
+
+ // टेक्स्ट को Y-coordinate के अनुसार क्रम में लगाएँ
+ valid.sort((a,b)=>
+  b.transform[5]-a.transform[5]
+ );
 
  const rows=[];
 
- for(const item of items){
-
-  if(!item.str || !item.str.trim())continue;
+ for(const item of valid){
 
   const y=item.transform[5];
 
-  let row=rows.find(r=>Math.abs(r.y-y)<3);
+  let row=rows[rows.length-1];
 
-  if(!row){
-   row={y:y,items:[]};
+  if(!row || Math.abs(row.y-y)>=3){
+
+   row={
+    y:y,
+    items:[]
+   };
+
    rows.push(row);
   }
 
@@ -177,20 +191,14 @@ function makeLines(items){
   });
  }
 
- rows.sort((a,b)=>b.y-a.y);
-
  return rows.map(row=>
   row.items
-  .sort((a,b)=>a.x-b.x)
-  .map(x=>x.text)
-  .join(" ")
-  .trim()
+   .sort((a,b)=>a.x-b.x)
+   .map(x=>x.text)
+   .join(" ")
+   .trim()
  ).filter(Boolean);
 }
-
-// PDF से उम्मीदवार का नाम निकालना
-// रोल नंबर का उपयोग केवल पंक्ति पहचानने के लिए है,
-// उम्मीदवारों के मिलान में इसका कोई उपयोग नहीं है।
 
 function extractRecords(lines,fileName,pageNo){
 
